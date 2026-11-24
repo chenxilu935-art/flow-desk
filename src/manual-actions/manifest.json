@@ -1,0 +1,9 @@
+{
+  "id": "program-office-manual-actions",
+  "name": "Program Office Manual Actions",
+  "version": "0.1.0",
+  "minAppVersion": "1.12.7",
+  "description": "Scoped manual creation, fresh-note Undo, deletion guards and current-task pointer maintenance.",
+  "author": "Program Office Workbench",
+  "isDesktopOnly": true
+}

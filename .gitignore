@@ -1,0 +1,23 @@
+# Allowlist: never upload Vaults, evidence, private configuration or generated files.
+/*
+!/.gitignore
+!/README.md
+!/AGENTS.md
+!/src/
+!/design-assets/
+!/docs/
+/docs/*
+!/docs/cockpit-v2/
+/docs/cockpit-v2/*
+!/docs/cockpit-v2/Design.md
+!/docs/cockpit-v2/Delivery.md
+**/node_modules/
+**/__pycache__/
+**/*.pyc
+**/.env*
+**/*token*
+**/*credentials*
+**/data.json
+**/.obsidian/
+**/*.log
+**/runtime-profile/
