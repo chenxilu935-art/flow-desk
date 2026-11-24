@@ -5,6 +5,10 @@
 !/AGENTS.md
 !/src/
 !/design-assets/
+!/tests/
+/tests/*
+!/tests/cockpit-v2/
+!/requirements-dev.txt
 !/docs/
 /docs/*
 !/docs/cockpit-v2/

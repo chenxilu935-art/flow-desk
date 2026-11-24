@@ -1,0 +1,5 @@
+# Optional native Obsidian verification only; pure JS tests use Node built-ins.
+requests>=2.31
+websocket-client>=1.7
+Pillow>=10
+PyYAML>=6

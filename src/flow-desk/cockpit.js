@@ -86,18 +86,23 @@ function createCockpit(plugin) {
     assertClean(file,text);
     return {path,file,text,hash:hash(text),revision,mtime:file.stat.mtime,size:file.stat.size};
   }
-  async function setStatus(before, from, to, expectedHash) {
+  async function setStatus(before, from, to, expectedHash, expiresAt = Infinity) {
     // Re-read immediately before the native update and guard its synchronous callback.
     const current=await snapshot(before.path,from);
     if (current.file!==before.file || current.hash!==(expectedHash || before.hash)) throw new Error('任务已被编辑，未覆盖后续更改。');
     await fileManager.processFrontMatter(current.file,fm => {
       assertLive();
+      if (Date.now()>=expiresAt) throw new Error('撤销已过期。');
       if (vault.getAbstractFileByPath(current.path)!==current.file || plugin.revision!==current.revision || current.file.stat.mtime!==current.mtime || current.file.stat.size!==current.size) throw new Error('写入前任务发生更改，请重试。');
       assertClean(current.file,current.text);
       if (policy.businessKind(current.path,fm)!=='personal-task' || fm.owner!=='self' || fm.status!==from) throw new Error('写入前任务状态发生更改。');
       fm.status=to;
     });
-    return snapshot(current.path,to);
+    // A native editor may receive its external-change refresh after this write.
+    // Do not mistake that short refresh delay for an unsaved edit after commit.
+    const text=await vault.read(current.file), fm=frontmatter(text);
+    if (vault.getAbstractFileByPath(current.path)!==current.file || fm.record_type!=='personal-task' || fm.owner!=='self' || fm.status!==to) throw new Error('写入后核验失败，请从原生笔记核对状态。');
+    return {...current,text,hash:hash(text)};
   }
   async function select(path) { return run(async () => {
     await snapshot(path,'todo');
@@ -133,7 +138,7 @@ function createCockpit(plugin) {
     // Do not recreate Case.personal_task: the existing pointer lifecycle owns it.
     const before=await snapshot(token.path,'done');
     if (before.file!==token.file || before.hash!==token.hash || Date.now()>=token.expiresAt) throw new Error('完成后任务已更改，撤销失效。');
-    await setStatus(before,'done','todo',token.hash);
+    await setStatus(before,'done','todo',token.hash,token.expiresAt);
     undoToken=null; clearTimeout(undoTimer);
     prefs.history=prefs.history.filter(p=>p!==token.path);
     if (!prefs.selected.includes(token.path) && prefs.selected.length<5) prefs.selected.splice(Math.min(token.index,prefs.selected.length),0,token.path);
