@@ -1,6 +1,6 @@
 .flow-desk.fd-v2 {
  --fd-paper:#f7f3eb;--fd-ink:#293940;--fd-muted:#6d7777;--fd-copper:#9a6245;--fd-line:#d4d6cf;--fd-blue:#617f8d;
- position:relative;padding:0!important;background:var(--fd-paper);color:var(--fd-ink);overflow:auto;container-type:inline-size;font:14px/1.6 'Segoe UI','Microsoft YaHei',sans-serif;
+ position:relative;padding:0!important;background:var(--fd-paper)!important;color:var(--fd-ink);overflow:auto;container-type:inline-size;font:14px/1.6 'Segoe UI','Microsoft YaHei',sans-serif;
 }
 .flow-desk.fd-v2 *{box-sizing:border-box}
 .flow-desk.fd-v2 button{font:inherit;box-shadow:none;cursor:pointer}
