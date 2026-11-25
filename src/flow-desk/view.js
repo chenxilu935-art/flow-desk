@@ -5,6 +5,26 @@ const {createCockpit, flightProgress} = require('./cockpit');
 const TYPE = 'program-office-flow-desk';
 const STATUS = {todo:'待办',waiting:'等待中',paused:'已暂停',done:'已完成',open:'处理中',resolved:'已解决',planned:'计划中',active:'进行中',completed:'已完成',draft:'草稿',sent:'已发送'};
 const KINDS = {'personal-task':'任务',case:'个案',project:'项目',inbox:'收件',person:'联系人',organisation:'机构'};
+function vector(parent,attrs){
+  const svg=parent.ownerDocument.createElementNS('http://www.w3.org/2000/svg','svg');
+  for(const [key,value]of Object.entries(attrs))svg.setAttribute(key,value);
+  parent.appendChild(svg);return svg;
+}
+function shape(svg,tag,attrs){
+  const el=svg.ownerDocument.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [key,value]of Object.entries(attrs))el.setAttribute(key,value);
+  svg.appendChild(el);return el;
+}
+function airliner(parent){
+  const svg=vector(parent,{viewBox:'0 0 112 38','aria-hidden':'true',class:'fd-airliner'});
+  shape(svg,'path',{d:'M5 24 2 18 9 18 20 23 72 23 87 20 Q96 20 104 25 Q110 29 101 30 L29 30 16 28Z',fill:'#f9f6ee',stroke:'#526b77','stroke-width':'1.1'});
+  shape(svg,'path',{d:'M15 25 8 6 18 7 33 25Z',fill:'#9b654b',stroke:'#775944','stroke-width':'.7'});
+  shape(svg,'path',{d:'M48 26 34 35 44 36 67 27Z',fill:'#d1d8d4',stroke:'#526b77','stroke-width':'.7'});
+  shape(svg,'path',{d:'M38 24 28 14 36 14 55 24',fill:'#e2e6e0',stroke:'#526b77','stroke-width':'.6'});
+  shape(svg,'path',{d:'M85 23 94 23 99 26 85 26Z',fill:'#526b77'});
+  for(let x=31;x<80;x+=6)shape(svg,'rect',{x:String(x),y:'24',width:'2.5',height:'2',rx:'.5',fill:'#526b77'});
+  shape(svg,'path',{d:'M9 27 88 28',fill:'none',stroke:'#a9795b','stroke-width':'.7'});
+}
 function installFlowDesk(plugin) {
   const cockpit=plugin.cockpit || (plugin.cockpit=createCockpit(plugin));
   plugin.register(()=>cockpit.dispose());
@@ -53,47 +73,42 @@ function installFlowDesk(plugin) {
       const main=root.createDiv({cls:'fd-main'});
       const header=main.createEl('header',{cls:'fd-masthead'});
       const topline=header.createDiv({cls:'fd-topline'});
-      topline.createSpan({text:'PROGRAM OFFICE / FIELD NOTES',cls:'fd-kicker'});
       topline.createSpan({text:'隔离测试库 · 虚构资料',cls:'fd-test-label'});
       this.dateEl=header.createEl('time',{cls:'fd-date'});
       this.clock=header.createEl('time',{cls:'fd-clock',attr:{'aria-label':'当前时间'}});
       this.brief=header.createEl('p',{cls:'fd-brief'});
       const skyline=main.createEl('section',{cls:'fd-skyline',attr:{'aria-label':'Skyline 今日航线'}});
       const title=skyline.createDiv({cls:'fd-section-heading'});
-      const titleBox=title.createDiv();titleBox.createEl('h1',{text:'Skyline',cls:'fd-skyline-title'});titleBox.createSpan({text:'今日航线',cls:'fd-label'});
+      const titleBox=title.createDiv();titleBox.createEl('h1',{text:'Skyline',cls:'fd-skyline-title'});
       this.markerCount=title.createSpan({cls:'fd-label'});
       const horizon=skyline.createDiv({cls:'fd-horizon'});
       const route=horizon.createDiv({cls:'fd-time-route'});
       this.flown=route.createDiv({cls:'fd-flown'});
       this.plane=route.createDiv({cls:'fd-now',attr:{'aria-label':'飞机代表当前时间'}});
       this.planeTime=this.plane.createSpan({cls:'fd-now-time'});
-      setIcon(this.plane.createSpan({cls:'fd-small-plane'}),'plane');
+      airliner(this.plane.createSpan({cls:'fd-small-plane'}));
       const ticks=route.createDiv({cls:'fd-ticks'});
       for(const hour of [9,12,15,18,21]){const t=ticks.createDiv({cls:'fd-tick'});t.style.left=((hour-9)/12*100)+'%';t.createSpan({text:String(hour).padStart(2,'0')+':00'});}
-      const selectHead=skyline.createDiv({cls:'fd-select-heading'});
-      selectHead.createSpan({text:'今日航标',cls:'fd-label'});
-      selectHead.createSpan({text:'未指定时间',cls:'fd-untimed-label'});
-      this.selected=skyline.createDiv({cls:'fd-beacons',attr:{'aria-label':'手选今日航标，未指定时间'}});
-      this.focusEl=skyline.createDiv({cls:'fd-focus'});
-      this.historyEl=skyline.createDiv({cls:'fd-history',attr:{'aria-label':'今日已完成航迹'}});
+      horizon.createSpan({text:'未排程',cls:'fd-untimed-label'});
+      this.selected=horizon.createDiv({cls:'fd-beacons',attr:{'aria-label':'今日手选航标；位置仅表达关联，不对应上方时间刻度'}});
+      this.historyEl=horizon.createDiv({cls:'fd-history',attr:{'aria-label':'今日已完成航迹'}});
       this.undoEl=skyline.createDiv({cls:'fd-undo'});
       const grid=main.createDiv({cls:'fd-grid'});
-      this.incoming=this.section(grid,'新收件','INCOMING','Pages/Inbox.md','fd-incoming');
-      this.priority=this.section(grid,'我的行动','MY ACTIONS','Views/Priorities.base','fd-priorities');
-      this.waiting=this.section(grid,'等待他人','WAITING','Views/Waiting.base','fd-waiting');
+      this.incoming=this.section(grid,'新收件','Pages/Inbox.md','fd-incoming');
+      this.priority=this.section(grid,'我的行动','Views/Priorities.base','fd-priorities');
+      this.waiting=this.section(grid,'等待他人','Views/Waiting.base','fd-waiting');
       const lower=main.createDiv({cls:'fd-lower'});
-      this.projects=this.section(lower,'推进中的项目','IN FLIGHT','Views/ActiveProjects.base','fd-projects');
-      this.recent=this.section(lower,'最近工作','RECENT RECORDS','Views/RecentActivity.base','fd-recent');
+      this.projects=this.section(lower,'推进中的项目','Views/ActiveProjects.base','fd-projects');
+      this.recent=this.section(lower,'最近工作','Views/RecentActivity.base','fd-recent');
       const footer=main.createEl('footer',{cls:'fd-footer'});
-      footer.createSpan({text:'FLOW DESK / PERSONAL OPERATIONS',cls:'fd-kicker'});
       for(const [label,path]of [['工作回顾','Pages/Logs.md'],['知识 / SOP','Pages/Knowledge & SOP.md'],['原工作台','Workbench.md']])this.button(footer,label,null,()=>this.openRecord(path));
       this.button(footer,'切换至 v1','rotate-ccw',()=>{if(!this.app.commands.executeCommandById(plugin.manifest.id+':open-flow-desk-v1'))new Notice('v1 回退入口暂未加载。');});
       this.drawer=root.createEl('aside',{cls:'fd-detail',attr:{'aria-label':'记录详情',hidden:'',role:'region'}});
       root.addEventListener('keydown',e=>{if(e.key==='Escape')this.closePreview();});
     }
-    section(parent,title,sub,path,cls){
+    section(parent,title,path,cls){
       const section=parent.createEl('section',{cls:'fd-section '+cls}),h=section.createDiv({cls:'fd-section-heading'});
-      const group=h.createDiv();group.createEl('h2',{text:title});group.createSpan({text:sub,cls:'fd-label'});
+      const group=h.createDiv();group.createEl('h2',{text:title});
       this.button(h,'查看全部','arrow-up-right',()=>this.openRecord(path),'fd-see-all');
       return section.createDiv({cls:'fd-list'});
     }
@@ -135,38 +150,54 @@ function installFlowDesk(plugin) {
       this.list(this.waiting,data.waiting,r=>[r.fm.waiting_for&&'等待 '+r.fm.waiting_for,r.fm.next_action].filter(Boolean).join(' · '),'暂无等待他人处理的事项。',4);
       this.list(this.projects,data.projects,r=>r.fm.next_milestone||'下一里程碑尚未确认','暂无推进中的项目。',3);
       this.list(this.recent,data.recent,r=>'修改于 '+new Date(r.mtime).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}),'尚无最近工作记录。',3);
-      this.markerCount.textContent=state.selected.length+' / 5';
+      this.markerCount.textContent=state.selected.length?state.selected.length+' / 5':'';
       this.selected.empty();
       if(!state.loaded)this.selected.createEl('p',{text:'正在载入今日航标…',cls:'fd-empty'});
-      else if(!state.selected.length)this.selected.createEl('p',{text:'从「我的行动」选择 3–5 件重要的事。无需安排具体时刻。',cls:'fd-empty'});
-      for(const path of state.selected){
+      else if(!state.selected.length)this.button(this.selected,'选择今日行动','plus',()=>this.priority.scrollIntoView({block:'center'}),'fd-route-empty');
+      const routeSvg=vector(this.selected,{viewBox:'0 0 1000 80',preserveAspectRatio:'none',class:'fd-beacon-route','aria-hidden':'true'});
+      const points=state.selected.map((path,index)=>({path,x:100+index*800/Math.max(1,state.selected.length-1),y:[42,21,46,24,39][index]}));
+      if(points.length===1)points[0].x=500;
+      let routePath='M0 56',previous={x:0,y:56};
+      for(const point of [...points,{x:1000,y:54}]){const mid=(previous.x+point.x)/2;routePath+=' C'+mid+' '+previous.y+' '+mid+' '+point.y+' '+point.x+' '+point.y;previous=point;}
+      shape(routeSvg,'path',{d:routePath,fill:'none',stroke:'currentColor','stroke-width':'1','vector-effect':'non-scaling-stroke'});
+      for(const {path,x,y}of points){
         const row=rows.find(r=>r.path===path);if(!row)continue;
         const beacon=this.selected.createDiv({cls:'fd-beacon'+(state.focus===path?' is-focused':'')});
-        const label=this.button(beacon,row.name,'map-pin',()=>this.preview(row),'fd-beacon-title');
-        label.setAttribute('aria-label','未指定时间：'+row.name);
+        beacon.style.left=x/10+'%';beacon.style.top=y+'px';
+        beacon.createSpan({cls:'fd-beacon-dot',attr:{'aria-hidden':'true'}});
+        const label=this.button(beacon,row.name,null,()=>this.preview(row),'fd-beacon-title');
+        label.setAttribute('aria-label',(state.focus===path?'当前焦点，':'')+'未排程：'+row.name);
+        if(state.focus===path)beacon.createSpan({text:'当前焦点',cls:'fd-focus-label'});
         const tools=beacon.createDiv({cls:'fd-beacon-tools'});
         this.button(tools,state.focus===path?'取消焦点':'设为焦点','crosshair',()=>cockpit.focus(state.focus===path?null:path),'fd-icon-button').setAttribute('aria-pressed',String(state.focus===path));
         this.button(tools,'完成行动','check',()=>this.confirmComplete(row),'fd-icon-button');
         this.button(tools,'移除航标','x',()=>cockpit.remove(path),'fd-icon-button');
       }
-      this.focusEl.empty();
-      const focus=rows.find(r=>r.path===state.focus);
-      if(focus){this.focusEl.createSpan({text:'当前焦点',cls:'fd-label'});this.button(this.focusEl,focus.name,'crosshair',()=>this.preview(focus),'fd-focus-title');if(focus.fm.next_action)this.focusEl.createEl('p',{text:focus.fm.next_action});}
-      else this.focusEl.createSpan({text:'当前焦点未选择',cls:'fd-focus-placeholder'});
-      this.historyEl.empty();this.historyEl.createSpan({text:'今日航迹',cls:'fd-label'});
-      if(!state.history.length)this.historyEl.createSpan({text:'完成的行动会留在这里。',cls:'fd-history-empty'});
-      for(const path of state.history){const row=rows.find(r=>r.path===path);if(row)this.button(this.historyEl,row.name,'check-circle-2',()=>this.preview(row),'fd-history-node');}
+      this.historyEl.empty();
+      for(const path of state.history){
+        const row=rows.find(r=>r.path===path);if(!row)continue;
+        const fresh=this.previousHistory&&!this.previousHistory.has(path);
+        this.button(this.historyEl,row.name,'check-circle-2',()=>this.openRecord(row.path),'fd-history-node'+(fresh?' is-landing':''));
+      }
+      this.previousHistory=new Set(state.history);
       this.undoEl.empty();this.undoCountdown=null;
-      if(state.undo){this.undoCountdown=this.undoEl.createSpan({cls:'fd-label'});this.button(this.undoEl,'撤销完成','undo-2',()=>cockpit.undo());this.undoEl.createSpan({text:state.undoNote,cls:'fd-undo-note'});}
+      if(state.undo){this.undoCountdown=this.undoEl.createSpan({cls:'fd-label'});this.button(this.undoEl,'撤销完成','undo-2',()=>cockpit.undo());if(this.caseCompletionPath===state.undo.path)this.undoEl.createSpan({text:'撤销不恢复个案当前行动指针。',cls:'fd-undo-note'});}
+    }
+    linkedCase(row){
+      return(this.rows||[]).some(r=>r.fm.record_type==='case'&&typeof r.fm.personal_task==='string'&&plugin.pointerTarget(r.fm.personal_task,r.path)===row.path);
     }
     confirmComplete(row){
       const modal=new Modal(this.app);
       modal.onOpen=()=>{
+        modal.modalEl.addClass('fd-complete-modal');
         modal.contentEl.createEl('h2',{text:'完成这项行动？'});
-        modal.contentEl.createEl('p',{text:row.name});
-        modal.contentEl.createEl('p',{text:'Markdown 状态将由「待办」更新为「已完成」，航标移入今日航迹。15 秒内可撤销任务状态；个案当前行动指针如被清理，需人工核对。'});
-        this.button(modal.contentEl,'取消',null,()=>modal.close());
-        const confirm=this.button(modal.contentEl,'确认完成','check',async()=>{confirm.disabled=true;try{await cockpit.complete(row.path);modal.close();}catch(e){confirm.disabled=false;throw e;}},'fd-primary');
+        modal.contentEl.createEl('p',{text:row.name,cls:'fd-complete-title'});
+        modal.contentEl.createEl('p',{text:'15 秒内可撤销。',cls:'fd-complete-note'});
+        const hasCase=this.linkedCase(row);
+        if(hasCase)modal.contentEl.createEl('p',{text:'完成后清理的个案当前行动指针，撤销不会恢复。',cls:'fd-complete-note'});
+        const actions=modal.contentEl.createDiv({cls:'fd-complete-actions'});
+        this.button(actions,'取消',null,()=>modal.close());
+        const confirm=this.button(actions,'确认完成','check',async()=>{confirm.disabled=true;try{this.caseCompletionPath=hasCase?row.path:null;await cockpit.complete(row.path);modal.close();}catch(e){confirm.disabled=false;throw e;}},'fd-primary');
       };
       modal.onClose=()=>modal.contentEl.empty();modal.open();
     }
