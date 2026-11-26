@@ -20,16 +20,16 @@ rpc('Emulation.setDeviceMetricsOverride',{'width':1600,'height':1200,'deviceScal
 time.sleep(1.5)
 js('app.plugins.plugins["program-office-manual-actions"].cockpit.remove("records/AA Cockpit v2 Test.md")');wait()
 js('app.workspace.getLeavesOfType("program-office-flow-desk")[0].view.showAllActions=true;app.workspace.getLeavesOfType("program-office-flow-desk")[0].view.refresh()')
-js('(()=>{const r=[...document.querySelectorAll(".fd-priorities .fd-record")].find(e=>e.innerText.includes("AA Cockpit v2 Test"));if(!r)throw Error("fixture not visible");r.querySelectorAll("button")[1].click();})()');wait()
+js('(()=>{const r=[...document.querySelectorAll(".fd-priorities .fd-record")].find(e=>e.dataset.path==="records/AA Cockpit v2 Test.md"||e.innerText.includes("AA Cockpit v2 Test"));if(!r)throw Error("fixture not visible");r.querySelectorAll("button")[1].click();})()');wait()
 js('(async()=>{await app.plugins.plugins["program-office-manual-actions"].whenIdle();app.workspace.getLeavesOfType("program-office-flow-desk")[0].view.refresh();})()');wait()
 state=js('app.plugins.plugins["program-office-manual-actions"].cockpit.getState()');assert path in state['selected']
-js('document.querySelector(".fd-beacon-tools button").click()');wait()
+js('[...document.querySelectorAll(".fd-beacon")].find(e=>e.dataset.path==="records/AA Cockpit v2 Test.md").querySelector(".fd-beacon-tools button").click()');wait()
 assert js('app.plugins.plugins["program-office-manual-actions"].cockpit.getState().focus')==path
 assert js('!!document.querySelector(".fd-beacons").closest(".fd-horizon")')
 assert js('!!document.querySelector(".fd-small-plane svg") && !document.querySelector(".fd-small-plane .lucide-plane")')
 assert not js('[...document.querySelectorAll(".fd-section-heading")].some(e=>/INCOMING|MY ACTIONS|WAITING|IN FLIGHT|RECENT RECORDS/.test(e.innerText))')
 shot('01-selected.png')
-js('document.querySelectorAll(".fd-beacon-tools button")[1].click()');wait()
+js('[...document.querySelectorAll(".fd-beacon")].find(e=>e.dataset.path==="records/AA Cockpit v2 Test.md").querySelectorAll(".fd-beacon-tools button")[1].click()');wait()
 shot('02-confirm.png')
 assert js('app.metadataCache.getFileCache(app.vault.getFileByPath("records/AA Cockpit v2 Test.md")).frontmatter.status')=='todo'
 js('[...document.querySelectorAll(".modal button")].find(b=>b.innerText.includes("确认完成")).click()');time.sleep(.08)
@@ -47,7 +47,7 @@ js('document.querySelector(".fd-undo button").click()');wait()
 assert js('app.metadataCache.getFileCache(app.vault.getFileByPath("records/AA Cockpit v2 Test.md")).frontmatter.status')=='todo'
 assert path in js('app.plugins.plugins["program-office-manual-actions"].cockpit.getState().selected')
 shot('04-undone.png')
-js('document.querySelector(".fd-beacon-title").click()');wait()
+js('[...document.querySelectorAll(".fd-beacon")].find(e=>e.dataset.path==="records/AA Cockpit v2 Test.md").querySelector(".fd-beacon-title").click()');wait()
 assert js('document.querySelector(".fd-detail h2")?.innerText')=='AA Cockpit v2 Test'
 shot('detail.png')
 js('app.workspace.getLeavesOfType("program-office-flow-desk")[0].view.closePreview()')

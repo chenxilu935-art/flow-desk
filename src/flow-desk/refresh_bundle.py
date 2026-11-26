@@ -1,6 +1,6 @@
 """Rebuild only the allowlisted Atlas application bundle; never touch records/config."""
 from pathlib import Path
-import json,hashlib,subprocess
+import json,hashlib,subprocess,shutil
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[1]
 TARGET=ROOT/'tests/atlas-v1-vault/.obsidian/plugins/program-office-manual-actions'
@@ -30,6 +30,12 @@ module.exports=class AtlasActions extends AtlasBase {
 (TARGET/'main.js').write_text(bundle,encoding='utf-8')
 v1css=subprocess.check_output(['git','show','cockpit-v1:src/flow-desk/styles.css'],cwd=ROOT).decode('utf-8').replace('.flow-desk','.flow-desk.fd-v1')
 (TARGET/'styles.css').write_text((ai/'assistant.css').read_text(encoding='utf-8')+'\n'+v1css+'\n'+(HERE/'styles.css').read_text(encoding='utf-8'),encoding='utf-8')
+scene=ROOT/'design-assets/aviation-fieldnotes-v3.png'
+if scene.is_file():
+ scene_target=TARGET.parents[2]/'Assets/Atlas'/scene.name
+ scene_target.parent.mkdir(parents=True,exist_ok=True)
+ if not scene_target.exists():shutil.copy2(scene,scene_target)
+ assert scene.read_bytes()==scene_target.read_bytes(), 'Versioned scene asset differs; do not overwrite silently.'
 receipt=ROOT/'tests/atlas-v1-evidence/build-result.json'
 r=json.loads(receipt.read_text(encoding='utf-8'));r['bundle']=hashlib.sha256((TARGET/'main.js').read_bytes()).hexdigest()
 receipt.write_text(json.dumps(r,ensure_ascii=False,indent=2),encoding='utf-8')

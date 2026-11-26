@@ -71,12 +71,18 @@ function installFlowDesk(plugin) {
       this.button(nav,'搜索','search',()=>this.openRecord('Pages/Search.md'),'fd-search');
       this.button(nav,'快速记录','plus',()=>plugin.openName('capture'),'fd-primary');
       const main=root.createDiv({cls:'fd-main'});
+      const scenery=this.scenery=main.createDiv({cls:'fd-scenery',attr:{'aria-hidden':'true'}});
+      const scenePath='Assets/Atlas/aviation-fieldnotes-v3.png';
+      if(this.app.vault.getAbstractFileByPath(scenePath))scenery.style.backgroundImage='url('+JSON.stringify(this.app.vault.adapter.getResourcePath(scenePath))+')';
       const header=main.createEl('header',{cls:'fd-masthead'});
       const topline=header.createDiv({cls:'fd-topline'});
       topline.createSpan({text:'隔离测试库 · 虚构资料',cls:'fd-test-label'});
       this.dateEl=header.createEl('time',{cls:'fd-date'});
       this.clock=header.createEl('time',{cls:'fd-clock',attr:{'aria-label':'当前时间'}});
       this.brief=header.createEl('p',{cls:'fd-brief'});
+      const focusDeck=main.createEl('section',{cls:'fd-focus-deck',attr:{'aria-label':'当前焦点与其他行动'}});
+      this.focusEl=focusDeck.createDiv({cls:'fd-focus-editor'});
+      this.otherEl=focusDeck.createDiv({cls:'fd-other-actions'});
       const skyline=main.createEl('section',{cls:'fd-skyline',attr:{'aria-label':'Skyline 今日航线'}});
       const title=skyline.createDiv({cls:'fd-section-heading'});
       const titleBox=title.createDiv();titleBox.createEl('h1',{text:'Skyline',cls:'fd-skyline-title'});
@@ -108,7 +114,11 @@ function installFlowDesk(plugin) {
     }
     section(parent,title,path,cls){
       const section=parent.createEl('section',{cls:'fd-section '+cls}),h=section.createDiv({cls:'fd-section-heading'});
-      const group=h.createDiv();group.createEl('h2',{text:title});
+      const group=h.createDiv();
+      const icons={'fd-incoming':'mail','fd-priorities':'square-check-big','fd-waiting':'users','fd-projects':'briefcase-business','fd-recent':'files'};
+      setIcon(group.createSpan({cls:'fd-section-icon',attr:{'aria-hidden':'true'}}),icons[cls]||'file');
+      group.createEl('h2',{text:title});
+      if(cls!=='fd-recent'){this.sectionCounts=this.sectionCounts||{};this.sectionCounts[cls]=group.createSpan({cls:'fd-count'});}
       this.button(h,'查看全部','arrow-up-right',()=>this.openRecord(path),'fd-see-all');
       return section.createDiv({cls:'fd-list'});
     }
@@ -126,8 +136,12 @@ function installFlowDesk(plugin) {
     }
     row(parent,row,summary,actionable=false){
       const line=parent.createDiv({cls:'fd-record'});
-      const b=this.button(line,row.name,null,()=>this.preview(row),'fd-record-open');
-      b.createSpan({text:summary||KINDS[row.fm.record_type]||'工作记录',cls:'fd-record-summary'});
+      line.dataset.path=row.path;
+      const actionTitle=actionable&&row.fm.next_action;
+      const b=this.button(line,actionTitle||row.name,null,()=>this.preview(row),'fd-record-open');
+      b.setAttribute('title',row.name);
+      const detail=actionTitle?(records.date(row.fm.due)?'截止 '+row.fm.due:''):summary;
+      if(detail)b.createSpan({text:detail,cls:'fd-record-summary'});
       if(row.fm.status)line.createSpan({text:STATUS[row.fm.status]||row.fm.status,cls:'fd-record-state'});
       if(actionable){
         const selected=cockpit.getState().selected.includes(row.path);
@@ -140,14 +154,17 @@ function installFlowDesk(plugin) {
     }
     refresh(){
       if(this.closed)return;
+      const scenePath='Assets/Atlas/aviation-fieldnotes-v3.png';
+      if(!this.scenery.style.backgroundImage&&this.app.vault.getAbstractFileByPath(scenePath))this.scenery.style.backgroundImage='url('+JSON.stringify(this.app.vault.adapter.getResourcePath(scenePath))+')';
       const rows=this.app.vault.getMarkdownFiles().filter(f=>records.inScope(f.path)).map(file=>({path:file.path,name:file.basename,fm:this.app.metadataCache.getFileCache(file)?.frontmatter||{},mtime:file.stat.mtime}));
       this.rows=rows;const data=records.project(rows),state=cockpit.getState();
       const incoming=rows.filter(r=>r.path.startsWith('Inbox/')&&r.fm.inbox_status!=='processed').sort((a,b)=>b.mtime-a.mtime);
+      for(const [cls,count]of Object.entries({'fd-incoming':incoming.length,'fd-priorities':data.priorities.length,'fd-waiting':data.waiting.length,'fd-projects':data.projects.length}))if(this.sectionCounts?.[cls])this.sectionCounts[cls].textContent=String(count);
       this.brief.textContent=data.priorities.length||data.waiting.length||incoming.length?incoming.length+' 件新收件 / '+data.priorities.length+' 项我的行动 / '+data.waiting.length+' 件等待他人':'今天的工作，从一条记录开始。';
-      this.list(this.incoming,incoming,r=>r.fm.summary||(r.fm.capture_source==='manual'?'手动收件':r.fm.capture_source)||'待整理','收件箱暂时为空。',4);
-      this.list(this.priority,data.priorities,r=>[r.fm.next_action,records.date(r.fm.due)&&'截止 '+r.fm.due].filter(Boolean).join(' · '),'暂无明确交给我的待办。',this.showAllActions?data.priorities.length:5,true);
-      if(data.priorities.length>5)this.button(this.priority,this.showAllActions?'收起行动':'显示全部 '+data.priorities.length+' 项行动','chevrons-up-down',()=>{this.showAllActions=!this.showAllActions;this.refresh();},'fd-show-more');
-      this.list(this.waiting,data.waiting,r=>[r.fm.waiting_for&&'等待 '+r.fm.waiting_for,r.fm.next_action].filter(Boolean).join(' · '),'暂无等待他人处理的事项。',4);
+      this.list(this.incoming,incoming,r=>r.fm.summary||(r.fm.capture_source==='manual'?'手动收件':r.fm.capture_source)||'待整理','收件箱暂时为空。',3);
+      this.list(this.priority,data.priorities,r=>[r.fm.next_action,records.date(r.fm.due)&&'截止 '+r.fm.due].filter(Boolean).join(' · '),'暂无明确交给我的待办。',this.showAllActions?data.priorities.length:3,true);
+      if(data.priorities.length>3)this.button(this.priority,this.showAllActions?'收起行动':'显示全部 '+data.priorities.length+' 项行动','chevrons-up-down',()=>{this.showAllActions=!this.showAllActions;this.refresh();},'fd-show-more');
+      this.list(this.waiting,data.waiting,r=>[r.fm.waiting_for&&'等待 '+r.fm.waiting_for,r.fm.next_action].filter(Boolean).join(' · '),'暂无等待他人处理的事项。',3);
       this.list(this.projects,data.projects,r=>r.fm.next_milestone||'下一里程碑尚未确认','暂无推进中的项目。',3);
       this.list(this.recent,data.recent,r=>'修改于 '+new Date(r.mtime).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}),'尚无最近工作记录。',3);
       this.markerCount.textContent=state.selected.length?state.selected.length+' / 5':'';
@@ -155,19 +172,19 @@ function installFlowDesk(plugin) {
       if(!state.loaded)this.selected.createEl('p',{text:'正在载入今日航标…',cls:'fd-empty'});
       else if(!state.selected.length)this.button(this.selected,'选择今日行动','plus',()=>this.priority.scrollIntoView({block:'center'}),'fd-route-empty');
       const routeSvg=vector(this.selected,{viewBox:'0 0 1000 80',preserveAspectRatio:'none',class:'fd-beacon-route','aria-hidden':'true'});
-      const points=state.selected.map((path,index)=>({path,x:100+index*800/Math.max(1,state.selected.length-1),y:[42,21,46,24,39][index]}));
+      const points=state.selected.map((path,index)=>({path,x:100+index*800/Math.max(1,state.selected.length-1),y:[12,4,15,6,12][index]}));
       if(points.length===1)points[0].x=500;
-      let routePath='M0 56',previous={x:0,y:56};
-      for(const point of [...points,{x:1000,y:54}]){const mid=(previous.x+point.x)/2;routePath+=' C'+mid+' '+previous.y+' '+mid+' '+point.y+' '+point.x+' '+point.y;previous=point;}
+      let routePath='M0 20',previous={x:0,y:20};
+      for(const point of [...points,{x:1000,y:18}]){const mid=(previous.x+point.x)/2;routePath+=' C'+mid+' '+previous.y+' '+mid+' '+point.y+' '+point.x+' '+point.y;previous=point;}
       shape(routeSvg,'path',{d:routePath,fill:'none',stroke:'currentColor','stroke-width':'1','vector-effect':'non-scaling-stroke'});
       for(const {path,x,y}of points){
         const row=rows.find(r=>r.path===path);if(!row)continue;
         const beacon=this.selected.createDiv({cls:'fd-beacon'+(state.focus===path?' is-focused':'')});
+        beacon.dataset.path=path;
         beacon.style.left=x/10+'%';beacon.style.top=y+'px';
-        beacon.createSpan({cls:'fd-beacon-dot',attr:{'aria-hidden':'true'}});
+        const flag=beacon.createSpan({cls:'fd-beacon-dot',attr:{'aria-hidden':'true'}});setIcon(flag,'flag');
         const label=this.button(beacon,row.name,null,()=>this.preview(row),'fd-beacon-title');
         label.setAttribute('aria-label',(state.focus===path?'当前焦点，':'')+'未排程：'+row.name);
-        if(state.focus===path)beacon.createSpan({text:'当前焦点',cls:'fd-focus-label'});
         const tools=beacon.createDiv({cls:'fd-beacon-tools'});
         this.button(tools,state.focus===path?'取消焦点':'设为焦点','crosshair',()=>cockpit.focus(state.focus===path?null:path),'fd-icon-button').setAttribute('aria-pressed',String(state.focus===path));
         this.button(tools,'完成行动','check',()=>this.confirmComplete(row),'fd-icon-button');
@@ -180,8 +197,32 @@ function installFlowDesk(plugin) {
         this.button(this.historyEl,row.name,'check-circle-2',()=>this.openRecord(row.path),'fd-history-node'+(fresh?' is-landing':''));
       }
       this.previousHistory=new Set(state.history);
+      this.renderFocus(rows,state);
       this.undoEl.empty();this.undoCountdown=null;
       if(state.undo){this.undoCountdown=this.undoEl.createSpan({cls:'fd-label'});this.button(this.undoEl,'撤销完成','undo-2',()=>cockpit.undo());if(this.caseCompletionPath===state.undo.path)this.undoEl.createSpan({text:'撤销不恢复个案当前行动指针。',cls:'fd-undo-note'});}
+    }
+    renderFocus(rows,state){
+      this.focusEl.empty();this.otherEl.empty();
+      const focus=rows.find(r=>r.path===state.focus);
+      this.focusEl.createSpan({text:'当前焦点',cls:'fd-focus-caption'});
+      if(focus){
+        const content=this.focusEl.createDiv({cls:'fd-focus-content'});
+        content.createEl('h2',{text:focus.fm.next_action||focus.name,cls:'fd-focus-title'});
+        const actions=content.createDiv({cls:'fd-focus-actions'});
+        this.button(actions,'打开处理','arrow-up-right',()=>this.openRecord(focus.path),'fd-focus-open');
+        this.button(actions,'完成','check',()=>this.confirmComplete(focus),'fd-focus-complete');
+      }else{
+        this.button(this.focusEl,'选择当前焦点','crosshair',()=>{
+          const selected=rows.filter(r=>state.selected.includes(r.path));
+          if(!selected.length){this.priority.scrollIntoView({block:'center'});return;}
+          const menu=new Menu();for(const row of selected)menu.addItem(i=>i.setTitle(row.name).onClick(()=>cockpit.focus(row.path).catch(e=>plugin.report(e))));
+          const r=this.focusEl.getBoundingClientRect();menu.showAtPosition({x:r.x+20,y:r.bottom});
+        },'fd-choose-focus');
+      }
+      const others=state.selected.map(path=>rows.find(r=>r.path===path)).filter(r=>r&&r.path!==state.focus);
+      this.otherEl.createEl('h2',{text:'其他行动'});
+      if(!others.length)this.otherEl.createEl('p',{text:'尚未选择其他行动',cls:'fd-empty'});
+      for(const row of others)this.button(this.otherEl,row.name,'circle',()=>this.preview(row),'fd-other-action');
     }
     linkedCase(row){
       return(this.rows||[]).some(r=>r.fm.record_type==='case'&&typeof r.fm.personal_task==='string'&&plugin.pointerTarget(r.fm.personal_task,r.path)===row.path);
