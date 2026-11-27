@@ -40,3 +40,7 @@
 | [Day Planner](https://github.com/ivan-lednev/obsidian-day-planner) | 2743 / 2026-10-08 | MIT、TypeScript/Svelte、Obsidian | 可独立使用时间规划视图；需适配任务格式、重绘航空场景并约束计划交互，成本中高。新增插件和另一套任务解析会扩大兼容风险。 |
 
 三个项目均不能直接满足“仅改现有 Skyline、零新插件、保留业务模型”。本轮沿用现有 ItemView 与业务服务，不复制第三方代码或素材。
+
+## 局部底图调整（2026-11-27）
+
+按用户反馈将 Skyline 的山脉与机场放到左侧，右侧留白。复用原素材，仅镜像局部装饰层、按高度完整呈现；原文件不变，文字、航线、飞机及信标不翻转。其他区域共享底图、顶部与底部布局保持原样。已检查1600/760px截图与横向溢出，装饰层不接收鼠标事件，149份Markdown内容未变。截图保留于 tests/atlas-v1-evidence/skyline-left/。

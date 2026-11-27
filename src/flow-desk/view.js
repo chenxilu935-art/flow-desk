@@ -75,6 +75,7 @@ function installFlowDesk(plugin) {
       const scenery=this.scenery=main.createDiv({cls:'fd-scenery',attr:{'aria-hidden':'true'}});
       const scenePath='Assets/Atlas/aviation-fieldnotes-v3.png';
       if(this.app.vault.getAbstractFileByPath(scenePath))scenery.style.backgroundImage='url('+JSON.stringify(this.app.vault.adapter.getResourcePath(scenePath))+')';
+      main.style.setProperty('--fd-skyline-image',scenery.style.backgroundImage||'none');
       const header=main.createEl('header',{cls:'fd-masthead'});
       const topline=header.createDiv({cls:'fd-topline'});
       topline.createSpan({text:'隔离测试库 · 虚构资料',cls:'fd-test-label'});
@@ -169,6 +170,7 @@ function installFlowDesk(plugin) {
       if(this.closed)return;
       const scenePath='Assets/Atlas/aviation-fieldnotes-v3.png';
       if(!this.scenery.style.backgroundImage&&this.app.vault.getAbstractFileByPath(scenePath))this.scenery.style.backgroundImage='url('+JSON.stringify(this.app.vault.adapter.getResourcePath(scenePath))+')';
+      this.scenery.parentElement.style.setProperty('--fd-skyline-image',this.scenery.style.backgroundImage||'none');
       const rows=this.app.vault.getMarkdownFiles().filter(f=>records.inScope(f.path)).map(file=>({path:file.path,name:file.basename,fm:this.app.metadataCache.getFileCache(file)?.frontmatter||{},mtime:file.stat.mtime}));
       this.rows=rows;const data=records.project(rows),state=cockpit.getState();
       const incoming=rows.filter(r=>r.path.startsWith('Inbox/')&&r.fm.inbox_status!=='processed').sort((a,b)=>b.mtime-a.mtime);
