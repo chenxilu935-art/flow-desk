@@ -17,6 +17,7 @@
 !/docs/cockpit-v2/Delivery.md
 !/docs/cockpit-v2/Visual-2.1.md
 !/docs/cockpit-v2/Reference-Rebuild.md
+!/docs/cockpit-v2/Skyline-Straight.md
 **/node_modules/
 **/__pycache__/
 **/*.pyc
