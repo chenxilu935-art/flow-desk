@@ -44,3 +44,15 @@
 ## 局部底图调整（2026-11-27）
 
 按用户反馈将 Skyline 的山脉与机场放到左侧，右侧留白。复用原素材，仅镜像局部装饰层、按高度完整呈现；原文件不变，文字、航线、飞机及信标不翻转。其他区域共享底图、顶部与底部布局保持原样。已检查1600/760px截图与横向溢出，装饰层不接收鼠标事件，149份Markdown内容未变。截图保留于 tests/atlas-v1-evidence/skyline-left/。
+
+## 透明底与矩形边界修复（2026-11-27）
+
+上一轮使用整块 paper 背景遮盖旧山景，造成明显矩形卡片痕迹；局部复用的原画也有不透明纸色。本次移除 Skyline 实色底，使用真正 RGBA 透明的 `design-assets/aviation-skyline-alpha-v4.png`。山机场保持左侧，素材本身已左置，不再翻转。原始 v3 素材完整保留。
+
+新素材由内置 image_gen 对原画执行去底与位置调整，未用图像脚本擦底。模式：built-in edit，transparent_background=true。保存原件之外另复制到 D 盘项目。提示词如下：
+
+> Edit target is the attached existing watercolor aviation landscape. Make a production UI transparent PNG cutout of ONLY the blue-gray snow mountains, soft trees, small airport and control tower. Preserve original restrained watercolor style, small airport, and mountain contours; do not add objects. Remove ALL warm cream paper, sky, clouds, ivory margins and solid background, replacing with real alpha transparency, not a checkerboard pattern. Natural feathered watercolor edges fading to full alpha zero on all canvas edges; no rectangular image border, no cream halo, no ground rectangle. Composition should be low panoramic landscape, concentrated on LEFT half with airport/control tower at far left and highest mountains at left, fading naturally towards empty transparent right. Keep mountain interiors and snow visible; semi-transparent delicate watercolor wash at outer edges. No text, no aircraft, no UI, no lines. This is a background-removal and repositioning edit, not a new dashboard illustration.
+
+全宽共享旧背景在 Skyline 高度带用相交遮罩柔和挖空，包括页面左右留白，防止旧右山重叠或边缝；高度带之外恢复原遮罩。refresh 和 ResizeObserver 仅更新装饰层坐标，关闭视图时断开观察。不修改业务字段、状态写入或页面内容布局。
+
+`tests/cockpit-v2/skyline_transparency.py` 实测：新图存在真实0–255 alpha，区域背景为透明，2054/1600/760px 无全页横向溢出，遮罩位置随宽度及场景增高更新，装饰不接收鼠标；149份Markdown内容不变。五项同刻边界回归也通过。实机截图与结果保存在 `tests/atlas-v1-evidence/skyline-transparent/`。

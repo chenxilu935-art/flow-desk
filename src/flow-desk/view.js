@@ -41,11 +41,13 @@ function installFlowDesk(plugin) {
       this.registerEvent(this.app.metadataCache.on('changed',()=>this.scheduleRefresh()));
       for(const event of ['create','delete','rename'])this.registerEvent(this.app.vault.on(event,()=>this.scheduleRefresh()));
       this.refresh();this.tick();
+      this.sceneResize=new this.contentEl.ownerDocument.defaultView.ResizeObserver(()=>this.updateSkylineScenery());
+      this.sceneResize.observe(this.scenery.parentElement);
       this.registerInterval(this.contentEl.ownerDocument.defaultView.setInterval(()=>this.tick(),1000));
       cockpit.ready.catch(e=>plugin.report(e));
     }
     scheduleRefresh(){clearTimeout(this.refreshTimer);this.refreshTimer=setTimeout(()=>{if(!this.closed)this.refresh();},100);}
-    async onClose(){this.closed=true;clearTimeout(this.refreshTimer);this.unsubscribe?.();this.closePreview();this.contentEl.empty();this.contentEl.removeClass('flow-desk','fd-v2');}
+    async onClose(){this.closed=true;this.sceneResize?.disconnect();clearTimeout(this.refreshTimer);this.unsubscribe?.();this.closePreview();this.contentEl.empty();this.contentEl.removeClass('flow-desk','fd-v2');}
     button(parent,label,icon,action,cls=''){
       const b=parent.createEl('button',{cls:'fd-button '+cls,attr:{'aria-label':label,title:label}});
       if(icon)setIcon(b.createSpan({cls:'fd-icon'}),icon);
@@ -75,7 +77,6 @@ function installFlowDesk(plugin) {
       const scenery=this.scenery=main.createDiv({cls:'fd-scenery',attr:{'aria-hidden':'true'}});
       const scenePath='Assets/Atlas/aviation-fieldnotes-v3.png';
       if(this.app.vault.getAbstractFileByPath(scenePath))scenery.style.backgroundImage='url('+JSON.stringify(this.app.vault.adapter.getResourcePath(scenePath))+')';
-      main.style.setProperty('--fd-skyline-image',scenery.style.backgroundImage||'none');
       const header=main.createEl('header',{cls:'fd-masthead'});
       const topline=header.createDiv({cls:'fd-topline'});
       topline.createSpan({text:'隔离测试库 · 虚构资料',cls:'fd-test-label'});
@@ -85,7 +86,7 @@ function installFlowDesk(plugin) {
       const focusDeck=main.createEl('section',{cls:'fd-focus-deck',attr:{'aria-label':'当前焦点与其他行动'}});
       this.focusEl=focusDeck.createDiv({cls:'fd-focus-editor'});
       this.otherEl=focusDeck.createDiv({cls:'fd-other-actions'});
-      const skyline=main.createEl('section',{cls:'fd-skyline',attr:{'aria-label':'Skyline 今日航线'}});
+      const skyline=this.skyline=main.createEl('section',{cls:'fd-skyline',attr:{'aria-label':'Skyline 今日航线'}});
       const title=skyline.createDiv({cls:'fd-section-heading'});
       const titleBox=title.createDiv();titleBox.createEl('h1',{text:'Skyline',cls:'fd-skyline-title'});
       this.markerCount=title.createSpan({cls:'fd-label'});
@@ -170,7 +171,6 @@ function installFlowDesk(plugin) {
       if(this.closed)return;
       const scenePath='Assets/Atlas/aviation-fieldnotes-v3.png';
       if(!this.scenery.style.backgroundImage&&this.app.vault.getAbstractFileByPath(scenePath))this.scenery.style.backgroundImage='url('+JSON.stringify(this.app.vault.adapter.getResourcePath(scenePath))+')';
-      this.scenery.parentElement.style.setProperty('--fd-skyline-image',this.scenery.style.backgroundImage||'none');
       const rows=this.app.vault.getMarkdownFiles().filter(f=>records.inScope(f.path)).map(file=>({path:file.path,name:file.basename,fm:this.app.metadataCache.getFileCache(file)?.frontmatter||{},mtime:file.stat.mtime}));
       this.rows=rows;const data=records.project(rows),state=cockpit.getState();
       const incoming=rows.filter(r=>r.path.startsWith('Inbox/')&&r.fm.inbox_status!=='processed').sort((a,b)=>b.mtime-a.mtime);
@@ -233,6 +233,16 @@ function installFlowDesk(plugin) {
       this.renderFocus(rows,state);
       this.undoEl.empty();this.undoCountdown=null;
       if(state.undo){this.undoCountdown=this.undoEl.createSpan({cls:'fd-label'});this.button(this.undoEl,'撤销完成','undo-2',()=>cockpit.undo());if(this.caseCompletionPath===state.undo.path)this.undoEl.createSpan({text:'撤销不恢复个案当前行动指针。',cls:'fd-undo-note'});}
+      this.updateSkylineScenery();
+    }
+    updateSkylineScenery(){
+      if(this.closed||!this.skyline)return;
+      const image='Assets/Atlas/aviation-skyline-alpha-v4.png',main=this.scenery.parentElement;
+      main.style.setProperty('--fd-skyline-image',this.app.vault.getAbstractFileByPath(image)?'url('+JSON.stringify(this.app.vault.adapter.getResourcePath(image))+')':'none');
+      // Mask the old right-hand scenery across the full width, including page gutters.
+      const top=this.skyline.offsetTop-this.scenery.offsetTop;
+      this.scenery.style.setProperty('--fd-skyline-top',top+'px');
+      this.scenery.style.setProperty('--fd-skyline-bottom',(top+this.skyline.offsetHeight)+'px');
     }
     renderFocus(rows,state){
       this.focusEl.empty();this.otherEl.empty();

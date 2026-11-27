@@ -31,8 +31,8 @@ module.exports=class AtlasActions extends AtlasBase {
 (TARGET/'main.js').write_text(bundle,encoding='utf-8')
 v1css=subprocess.check_output(['git','show','cockpit-v1:src/flow-desk/styles.css'],cwd=ROOT).decode('utf-8').replace('.flow-desk','.flow-desk.fd-v1')
 (TARGET/'styles.css').write_text((ai/'assistant.css').read_text(encoding='utf-8')+'\n'+v1css+'\n'+(HERE/'styles.css').read_text(encoding='utf-8'),encoding='utf-8')
-scene=ROOT/'design-assets/aviation-fieldnotes-v3.png'
-if scene.is_file():
+for scene in [ROOT/'design-assets/aviation-fieldnotes-v3.png',ROOT/'design-assets/aviation-skyline-alpha-v4.png']:
+ if not scene.is_file():continue
  scene_target=TARGET.parents[2]/'Assets/Atlas'/scene.name
  scene_target.parent.mkdir(parents=True,exist_ok=True)
  if not scene_target.exists():shutil.copy2(scene,scene_target)
