@@ -161,7 +161,7 @@
 .fd-complete-modal .fd-icon svg{width:15px;height:15px}
 .fd-complete-modal .fd-button:focus-visible{outline:2px solid #617f8d;outline-offset:3px}
 .flow-desk.fd-v2 .fd-skyline{position:relative;isolation:isolate;padding:12px 0 0;border-top:1px solid var(--fd-line)}
-.flow-desk.fd-v2 .fd-skyline::before{content:'';position:absolute;z-index:-1;top:45px;left:0;right:0;height:180px;background-image:var(--fd-skyline-image,none);background-size:auto 100%;background-repeat:no-repeat;background-position:left bottom;opacity:.52;pointer-events:none}
+.flow-desk.fd-v2 .fd-skyline::before{content:'';position:absolute;z-index:-1;top:0;left:0;right:0;height:225px;background-image:var(--fd-skyline-image,none);background-size:auto 380px;background-repeat:no-repeat;background-position:left bottom;opacity:.52;pointer-events:none}
 .flow-desk.fd-v2 .fd-skyline>.fd-section-heading{margin-bottom:0}
 .flow-desk.fd-v2 .fd-skyline .fd-skyline-title{font:italic 30px/1.2 Georgia,serif;margin:0;color:var(--fd-ink)}
 .flow-desk.fd-v2 .fd-skyline .fd-beacons{position:relative;min-width:0}
