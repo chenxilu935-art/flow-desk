@@ -1,5 +1,5 @@
 'use strict';
-const {ItemView, Notice, setIcon, Menu, Modal, MarkdownRenderer, Component} = require('obsidian');
+const {ItemView, Notice, setIcon, Menu, Modal, FuzzySuggestModal, MarkdownRenderer, Component} = require('obsidian');
 const records = require('./records');
 const {createCockpit, flightProgress} = require('./cockpit');
 const {skylineLayout,minuteOf} = require('./skyline-layout');
@@ -47,7 +47,7 @@ function installFlowDesk(plugin) {
       cockpit.ready.catch(e=>plugin.report(e));
     }
     scheduleRefresh(){clearTimeout(this.refreshTimer);this.refreshTimer=setTimeout(()=>{if(!this.closed)this.refresh();},100);}
-    async onClose(){this.closed=true;this.sceneResize?.disconnect();clearTimeout(this.refreshTimer);this.unsubscribe?.();this.closePreview();this.contentEl.empty();this.contentEl.removeClass('flow-desk','fd-v2');}
+    async onClose(){this.closed=true;this.taskPicker?.close();this.sceneResize?.disconnect();clearTimeout(this.refreshTimer);this.unsubscribe?.();this.closePreview();this.contentEl.empty();this.contentEl.removeClass('flow-desk','fd-v2');}
     button(parent,label,icon,action,cls=''){
       const b=parent.createEl('button',{cls:'fd-button '+cls,attr:{'aria-label':label,title:label}});
       if(icon)setIcon(b.createSpan({cls:'fd-icon'}),icon);
@@ -189,8 +189,7 @@ function installFlowDesk(plugin) {
       const layout=skylineLayout(rows,state,now,this.observedMinutes);
       this.timedEl.empty();this.pendingEl.empty();
       if(!state.loaded)this.pendingEl.createSpan({text:'正在载入…',cls:'fd-empty'});
-      else if(!state.selected.length)this.button(this.pendingEl,'选择今日行动','plus',()=>this.priority.scrollIntoView({block:'center'}),'fd-route-empty');
-      else if(!layout.pending.length)this.pendingEl.createSpan({text:'暂无待安排事项',cls:'fd-empty'});
+      else if(state.selected.length&&!layout.pending.length)this.pendingEl.createSpan({text:'暂无待安排事项',cls:'fd-empty'});
       let lastTimed=-100,timedLane=0,maxTimedLane=-1;
       for(const item of [...layout.timed,...layout.pending]){
         const {row,time}=item,path=row.path,timed=Number.isFinite(item.percent);
@@ -211,6 +210,7 @@ function installFlowDesk(plugin) {
         this.button(tools,'完成行动','check',()=>this.confirmComplete(row),'fd-icon-button');
         this.button(tools,'移除航标','x',()=>cockpit.remove(path),'fd-icon-button');
       }
+      if(state.loaded)this.button(this.pendingEl,'选择今日行动','plus',()=>this.chooseTask('route'),'fd-route-empty');
       this.historyEl.empty();this.historyNodes=new Map();
       let lastHistory=-100,historyLane=0,maxHistoryLane=-1;
       for(const {row,percent,time}of layout.history){
@@ -255,17 +255,43 @@ function installFlowDesk(plugin) {
         this.button(actions,'打开处理','arrow-up-right',()=>this.openRecord(focus.path),'fd-focus-open');
         this.button(actions,'完成','check',()=>this.confirmComplete(focus),'fd-focus-complete');
       }else{
-        this.button(this.focusEl,'选择当前焦点','crosshair',()=>{
-          const selected=rows.filter(r=>state.selected.includes(r.path));
-          if(!selected.length){this.priority.scrollIntoView({block:'center'});return;}
-          const menu=new Menu();for(const row of selected)menu.addItem(i=>i.setTitle(row.name).onClick(()=>cockpit.focus(row.path).catch(e=>plugin.report(e))));
-          const r=this.focusEl.getBoundingClientRect();menu.showAtPosition({x:r.x+20,y:r.bottom});
-        },'fd-choose-focus');
+        this.button(this.focusEl,'选择当前焦点','crosshair',()=>this.chooseTask('focus'),'fd-choose-focus');
       }
       const others=state.selected.map(path=>rows.find(r=>r.path===path)).filter(r=>r&&r.path!==state.focus);
       this.otherEl.createEl('h2',{text:'其他行动'});
       if(!others.length)this.otherEl.createEl('p',{text:'尚未选择其他行动',cls:'fd-empty'});
       for(const row of others)this.button(this.otherEl,row.name,'circle',()=>this.preview(row),'fd-other-action');
+    }
+    async chooseTask(mode){
+      await cockpit.ready;
+      if(this.closed)return;
+      this.taskPicker?.close();
+      const view=this;
+      class TaskPicker extends FuzzySuggestModal {
+        getItems(){return(view.rows||[]).filter(r=>r.fm.record_type==='personal-task'&&r.fm.owner==='self'&&r.fm.status==='todo');}
+        getItemText(row){return(row.fm.next_action||row.name)+' · '+row.name;}
+        renderSuggestion(result,el){
+          super.renderSuggestion(result,el);
+          const state=cockpit.getState(),selected=state.selected.includes(result.item.path);
+          el.dataset.path=result.item.path;el.dataset.selected=String(selected);
+          el.title=result.item.path;
+          if(selected)el.createDiv({cls:'suggestion-note',text:state.focus===result.item.path?'当前焦点 · 已加入今日行动':'已加入今日行动'});
+        }
+        async onChooseItem(row){
+          try{
+            const selected=cockpit.getState().selected.includes(row.path);
+            if(mode==='route'&&selected){new Notice('这项任务已加入今日行动。');return;}
+            if(!selected)await cockpit.select(row.path);
+            if(mode==='focus')await cockpit.focus(row.path);
+            view.refresh();
+          }catch(error){plugin.report(error);}
+        }
+      }
+      const picker=this.taskPicker=new TaskPicker(this.app);
+      picker.modalEl.addClass('fd-task-picker');
+      picker.setPlaceholder(mode==='focus'?'选择当前焦点':'选择今日行动');
+      picker.emptyStateText='没有可选择的本人待办';
+      picker.open();
     }
     linkedCase(row){
       return(this.rows||[]).some(r=>r.fm.record_type==='case'&&typeof r.fm.personal_task==='string'&&plugin.pointerTarget(r.fm.personal_task,r.path)===row.path);
