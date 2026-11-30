@@ -3,6 +3,7 @@ const {ItemView, Notice, setIcon, Menu, Modal, FuzzySuggestModal, MarkdownRender
 const records = require('./records');
 const {createCockpit, flightProgress} = require('./cockpit');
 const {skylineLayout,minuteOf} = require('./skyline-layout');
+const {createScene} = require('./skyline-scene');
 const TYPE = 'program-office-flow-desk';
 const STATUS = {todo:'待办',waiting:'等待中',paused:'已暂停',done:'已完成',open:'处理中',resolved:'已解决',planned:'计划中',active:'进行中',completed:'已完成',draft:'草稿',sent:'已发送'};
 const KINDS = {'personal-task':'任务',case:'个案',project:'项目',inbox:'收件',person:'联系人',organisation:'机构'};
@@ -47,7 +48,7 @@ function installFlowDesk(plugin) {
       cockpit.ready.catch(e=>plugin.report(e));
     }
     scheduleRefresh(){clearTimeout(this.refreshTimer);this.refreshTimer=setTimeout(()=>{if(!this.closed)this.refresh();},100);}
-    async onClose(){this.closed=true;this.taskPicker?.close();this.sceneResize?.disconnect();clearTimeout(this.refreshTimer);this.unsubscribe?.();this.closePreview();this.contentEl.empty();this.contentEl.removeClass('flow-desk','fd-v2');}
+    async onClose(){this.closed=true;this.taskPicker?.close();this.scene?.destroy();this.sceneResize?.disconnect();clearTimeout(this.refreshTimer);this.unsubscribe?.();this.closePreview();this.contentEl.empty();this.contentEl.removeClass('flow-desk','fd-v2');}
     button(parent,label,icon,action,cls=''){
       const b=parent.createEl('button',{cls:'fd-button '+cls,attr:{'aria-label':label,title:label}});
       if(icon)setIcon(b.createSpan({cls:'fd-icon'}),icon);
@@ -90,21 +91,10 @@ function installFlowDesk(plugin) {
       const title=skyline.createDiv({cls:'fd-section-heading'});
       const titleBox=title.createDiv();titleBox.createEl('h1',{text:'Skyline',cls:'fd-skyline-title'});
       this.markerCount=title.createSpan({cls:'fd-label'});
+      this.button(title,'选择今日行动','plus',()=>this.chooseTask('route'),'fd-route-empty');
       this.selected=skyline.createDiv({cls:'fd-beacons'});
-      const scroll=this.selected.createDiv({cls:'fd-sky-scroll',attr:{'aria-label':'09:00 至 21:00 今日航线；窄屏可横向滚动',tabindex:'0'}});
-      const chart=this.skyChart=scroll.createDiv({cls:'fd-sky-chart'});
-      const route=chart.createDiv({cls:'fd-time-route'});
-      this.flown=route.createDiv({cls:'fd-flown'});
-      this.plane=chart.createDiv({cls:'fd-now',attr:{'aria-label':'飞机代表当前时间'}});
-      this.planeTime=this.plane.createSpan({cls:'fd-now-time'});
-      airliner(this.plane.createSpan({cls:'fd-small-plane'}));
-      const ticks=chart.createDiv({cls:'fd-ticks'});
-      for(let hour=9;hour<=21;hour++){const t=ticks.createDiv({cls:'fd-tick'+(hour===9?' is-start':hour===21?' is-end':'')});t.style.left=((hour-9)/12*100)+'%';if(hour%3===0)t.createSpan({text:String(hour).padStart(2,'0')+':00'});}
-      this.timedEl=chart.createDiv({cls:'fd-timed',attr:{'aria-label':'已有明确时刻的今日航标'}});
-      this.historyEl=chart.createDiv({cls:'fd-history',attr:{'aria-label':'已完成航迹；未记录时刻的节点仅按序列展示'}});
-      const pending=this.selected.createDiv({cls:'fd-pending'});
-      pending.createSpan({text:'待安排',cls:'fd-untimed-label'});
-      this.pendingEl=pending.createDiv({cls:'fd-pending-list',attr:{'aria-label':'未定时或航线时段外的行动'}});
+      const scroll=this.selected.createDiv({cls:'fd-sky-scroll',attr:{'aria-label':'今日航空场景；窄屏可横向滚动',tabindex:'0'}});
+      this.skyChart=scroll.createDiv({cls:'fd-sky-chart'});
       this.undoEl=skyline.createDiv({cls:'fd-undo'});
       const grid=main.createDiv({cls:'fd-grid'});
       this.incoming=this.section(grid,'新收件','Pages/Inbox.md','fd-incoming');
@@ -135,16 +125,7 @@ function installFlowDesk(plugin) {
       this.clock.textContent=time;this.clock.dateTime=now.toISOString();
       this.dateEl.textContent=now.toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
       const progress=flightProgress(now)*100;
-      this.plane.style.left=progress+'%';this.flown.style.width=progress+'%';this.planeTime.textContent=time;
-      this.plane.setAttribute('aria-label','当前时间 '+time);
-      for(const item of skylineLayout(this.rows||[],cockpit.getState(),now,this.observedMinutes||{}).history){
-        const node=this.historyNodes?.get(item.row.path);if(!node)continue;
-        node.style.left=item.percent+'%';
-        node.style.opacity=String(Math.max(.42,.9-(progress-item.percent)/150));
-        node.classList.toggle('is-edge-start',item.percent<8);node.classList.toggle('is-edge-end',item.percent>92);
-        node.dataset.timeKnown=String(!!item.time);
-        node.querySelector('.fd-history-time').textContent=item.time||'完成时刻未记录';
-      }
+      this.scene?.updateNow(progress,time,skylineLayout(this.rows||[],cockpit.getState(),now,this.observedMinutes||{}).history);
       const day=now.toDateString();if(this.day&&this.day!==day)this.refresh();this.day=day;
       const undo=cockpit.getState().undo;
       if(this.undoCountdown&&undo)this.undoCountdown.textContent='可撤销 · '+Math.max(0,Math.ceil((undo.expiresAt-Date.now())/1000))+' 秒';
@@ -187,48 +168,17 @@ function installFlowDesk(plugin) {
       if(this.observedDay!==state.day){this.observedMinutes={};this.observedDay=state.day;this.previousHistory=null;}
       for(const path of state.history)if(this.previousHistory&&!this.previousHistory.has(path))this.observedMinutes[path]=minuteOf(now);
       const layout=skylineLayout(rows,state,now,this.observedMinutes);
-      this.timedEl.empty();this.pendingEl.empty();
-      if(!state.loaded)this.pendingEl.createSpan({text:'正在载入…',cls:'fd-empty'});
-      else if(state.selected.length&&!layout.pending.length)this.pendingEl.createSpan({text:'暂无待安排事项',cls:'fd-empty'});
-      let lastTimed=-100,timedLane=0,maxTimedLane=-1;
-      for(const item of [...layout.timed,...layout.pending]){
-        const {row,time}=item,path=row.path,timed=Number.isFinite(item.percent);
-        const beacon=(timed?this.timedEl:this.pendingEl).createDiv({cls:'fd-beacon '+(timed?'fd-timed-beacon':'fd-pending-beacon')+(state.focus===path?' is-focused':'')});
-        beacon.dataset.path=path;
-        if(timed){
-          timedLane=item.percent-lastTimed<16?timedLane+1:0;lastTimed=item.percent;maxTimedLane=Math.max(maxTimedLane,timedLane);
-          beacon.style.left=item.percent+'%';beacon.style.setProperty('--fd-lane',String(timedLane));
-          beacon.classList.toggle('is-edge-start',item.percent<8);beacon.classList.toggle('is-edge-end',item.percent>92);
-        }
-        const flag=beacon.createSpan({cls:'fd-beacon-dot',attr:{'aria-hidden':'true'}});setIcon(flag,'flag');
-        const label=this.button(beacon,row.fm.next_action||row.name,null,()=>this.preview(row),'fd-beacon-title');
-        if(time)label.createEl('time',{text:time,cls:'fd-beacon-time'});
-        if(item.outside)label.createSpan({text:'航线时段外',cls:'fd-pending-note'});
-        label.setAttribute('aria-label',(state.focus===path?'当前焦点，':'')+(time?time+'，':'未设时刻，')+(item.outside?'航线时段外，':'')+(row.fm.next_action||row.name));
-        const tools=beacon.createDiv({cls:'fd-beacon-tools'});
-        this.button(tools,state.focus===path?'取消焦点':'设为焦点','crosshair',()=>cockpit.focus(state.focus===path?null:path),'fd-icon-button').setAttribute('aria-pressed',String(state.focus===path));
-        this.button(tools,'完成行动','check',()=>this.confirmComplete(row),'fd-icon-button');
-        this.button(tools,'移除航标','x',()=>cockpit.remove(path),'fd-icon-button');
-      }
-      if(state.loaded)this.button(this.pendingEl,'选择今日行动','plus',()=>this.chooseTask('route'),'fd-route-empty');
-      this.historyEl.empty();this.historyNodes=new Map();
-      let lastHistory=-100,historyLane=0,maxHistoryLane=-1;
-      for(const {row,percent,time}of layout.history){
-        const path=row.path;
-        const fresh=this.previousHistory&&!this.previousHistory.has(path);
-        const node=this.button(this.historyEl,row.fm.next_action||row.name,'check-circle-2',()=>this.openRecord(row.path),'fd-history-node'+(fresh?' is-landing':''));
-        historyLane=percent-lastHistory<16?historyLane+1:0;lastHistory=percent;maxHistoryLane=Math.max(maxHistoryLane,historyLane);
-        node.style.left=percent+'%';node.style.setProperty('--fd-lane',String(historyLane));
-        node.classList.toggle('is-edge-start',percent<8);node.classList.toggle('is-edge-end',percent>92);
-        node.style.opacity=String(Math.max(.42,.9-(layout.nowPercent-percent)/150));
-        node.createEl('time',{text:time||'完成时刻未记录',cls:'fd-history-time'});
-        node.dataset.timeKnown=String(!!time);node.dataset.path=path;
-        node.setAttribute('aria-label','已完成：'+(row.fm.next_action||row.name)+'，'+(time||'完成时刻未记录，节点位置仅表示序列'));
-        this.historyNodes.set(path,node);
-      }
-      const axis=maxTimedLane<0?95:106+maxTimedLane*100;
-      this.skyChart.style.setProperty('--fd-axis',axis+'px');
-      this.skyChart.style.height=Math.max(180,axis+(maxHistoryLane<0?65:82+maxHistoryLane*44))+'px';
+      const image='Assets/Atlas/aviation-skyline-alpha-v4.png';
+      const model={...layout,time:now.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}),focus:state.focus,
+        imageURL:this.app.vault.getAbstractFileByPath(image)?this.app.vault.adapter.getResourcePath(image):null,
+        freshHistory:new Set(state.history.filter(path=>this.previousHistory&&!this.previousHistory.has(path)))};
+      if(this.scene)this.scene.update(model);
+      else this.scene=createScene(this.skyChart,model,{
+        preview:row=>this.preview(row),
+        focus:row=>cockpit.focus(cockpit.getState().focus===row.path?null:row.path),
+        complete:row=>this.confirmComplete(row),remove:row=>cockpit.remove(row.path),
+        history:row=>this.openRecord(row.path),error:error=>plugin.report(error)
+      });
       this.previousHistory=state.loaded?new Set(state.history):null;
       this.renderFocus(rows,state);
       this.undoEl.empty();this.undoCountdown=null;
@@ -237,8 +187,6 @@ function installFlowDesk(plugin) {
     }
     updateSkylineScenery(){
       if(this.closed||!this.skyline)return;
-      const image='Assets/Atlas/aviation-skyline-alpha-v4.png',main=this.scenery.parentElement;
-      main.style.setProperty('--fd-skyline-image',this.app.vault.getAbstractFileByPath(image)?'url('+JSON.stringify(this.app.vault.adapter.getResourcePath(image))+')':'none');
       // Mask the old right-hand scenery across the full width, including page gutters.
       const top=this.skyline.offsetTop-this.scenery.offsetTop;
       this.scenery.style.setProperty('--fd-skyline-top',top+'px');

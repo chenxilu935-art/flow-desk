@@ -20,6 +20,7 @@ cockpit=(HERE/'cockpit.js').read_text(encoding='utf-8').replace("require('../man
 view=(HERE/'view.js').read_text(encoding='utf-8').replace("require('./records')",inline((HERE/'records.js').read_text(encoding='utf-8')))
 view=view.replace("require('./cockpit')",inline(cockpit))
 view=view.replace("require('./skyline-layout')",inline((HERE/'skyline-layout.js').read_text(encoding='utf-8')))
+view=view.replace("require('./skyline-scene')",inline((HERE/'skyline-scene.js').read_text(encoding='utf-8')))
 v1=subprocess.check_output(['git','show','cockpit-v1:src/flow-desk/view.js'],cwd=ROOT).decode('utf-8')
 v1=v1.replace("require('./records')",inline((HERE/'records.js').read_text(encoding='utf-8'))).replace("'program-office-flow-desk'","'program-office-flow-desk-v1'").replace("id:'open-flow-desk'","id:'open-flow-desk-v1'").replace("this.contentEl.addClass('flow-desk')","this.contentEl.addClass('flow-desk','fd-v1')")
 bundle=base+'\nconst AtlasBase = module.exports;\nconst atlasLayer = '+inline(view)+''';

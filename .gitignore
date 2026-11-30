@@ -18,6 +18,7 @@
 !/docs/cockpit-v2/Visual-2.1.md
 !/docs/cockpit-v2/Reference-Rebuild.md
 !/docs/cockpit-v2/Skyline-Straight.md
+!/docs/cockpit-v2/Airspace-Scene.md
 **/node_modules/
 **/__pycache__/
 **/*.pyc
