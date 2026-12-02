@@ -94,16 +94,16 @@ test('five coincident timed captions and tools have nonoverlapping hit boxes',()
 test('six simultaneous history nodes expand the same SVG, with the early plane fully inset',()=>{
   const history=Array.from({length:6},(_,i)=>({row:row('done'+i),percent:0,time:null}));
   const scene=setup({...base(),nowPercent:0,time:'02:04',history});
-  assert.equal(scene.svg.getAttribute('viewBox'),'0 0 1200 549');
-  assert.equal(scene.dimensions.height,549);
+  assert.equal(scene.svg.getAttribute('viewBox'),'0 0 1200 291');
+  assert.equal(scene.dimensions.height,291);
   const plane=nodes(scene,'fd-now')[0];
-  assert.equal(plane.getAttribute('transform'),'translate(96 310)');
+  assert.equal(plane.getAttribute('transform'),'translate(96 158)');
   scene.updateNow(100,'21:00',history.map((entry,i)=>({...entry,percent:i*18})));
   assert.equal(nodes(scene,'fd-now')[0],plane);
-  assert.equal(scene.svg.getAttribute('viewBox'),'0 0 1200 440','Height can shrink without rebuilding nodes');
+  assert.equal(scene.svg.getAttribute('viewBox'),'0 0 1200 291','Unknown history remains a sequence rather than acquiring a clock coordinate');
 });
 
-test('diamond and tools activate by keyboard, rejected promises reach error handler',async()=>{
+test('navigation marker and tools activate by keyboard, rejected promises reach error handler',async()=>{
   const calls=[],errors=[];
   const scene=setup(base(),{preview:r=>calls.push('preview:'+r.path),focus:r=>calls.push('focus:'+r.path),complete:()=>Promise.reject(Error('expected rejection')),remove:r=>calls.push('remove:'+r.path),error:e=>errors.push(e.message)});
   const marker=nodes(scene,'fd-beacon-marker')[0];
@@ -136,17 +136,90 @@ test('unknown history time stays auxiliary; animation uses nested caption and re
 
 test('fresh history caption starts at the previous untimed beacon position',()=>{
   const model=base(),scene=setup(model),origin=position(scene,'a');
-  assert.equal(origin,'translate(235 83)');
+  assert.equal(origin,'translate(190 50)');
   const history=[{row:model.pending[0].row,percent:20,time:'15:40',fresh:true}];
   scene.update({...model,pending:model.pending.slice(1),history});
   const entry=nodes(scene,'fd-history-node')[0],caption=nodes(scene,'fd-history-caption')[0];
   const destination=/translate\(([-\d.]+) ([-\d.]+)\)/.exec(entry.getAttribute('transform'));
   assert.ok(Number(destination[2])>scene.dimensions.axis,'Final history location is below the time axis');
   const style=caption.getAttribute('style');
-  assert.ok(style.includes(`--fd-land-x:${235-Number(destination[1])}px`));
-  assert.match(style,/--fd-land-y:-271px/,'Caption starts at original airspace y83 and lands at history y354');
+  assert.ok(style.includes(`--fd-land-x:${190-Number(destination[1])}px`));
+  assert.match(style,/--fd-land-y:-165px/,'Caption starts at original airspace y50 and lands at history y215');
   scene.updateNow(56,'15:41',history);
   assert.equal(nodes(scene,'fd-history-caption')[0],caption,'Clock tick does not restart the landing');
   scene.update({...model,pending:model.pending.slice(1),history});
   assert.doesNotMatch(nodes(scene,'fd-history-node')[0].getAttribute('class'),/is-landing/);
+});
+
+
+test('preflight and unknown records use non-time sequences without invented 09:00 anchors',()=>{
+  const entries=[{row:row('early-a'),percent:0,time:'08:10'},{row:row('early-b'),percent:0,time:'08:45'},{row:row('unknown'),percent:0,time:null}];
+  const scene=setup({...base(),history:entries});
+  const history=nodes(scene,'fd-history-node');
+  assert.deepEqual(history.map(n=>n.getAttribute('data-phase')),['preflight','preflight','untimed']);
+  assert.ok(history.every(n=>n.getAttribute('data-coordinate')==='sequence'));
+  assert.ok(history.every(n=>n.querySelectorAll('.fd-history-stem').length===0));
+  assert.notEqual(history[0].getAttribute('transform'),history[1].getAttribute('transform'),'Early records are distributed across the sequence band');
+  assert.equal(history[0].querySelectorAll('.fd-history-time')[0].textContent,'08:10');
+  assert.equal(history[2].querySelectorAll('.fd-history-time')[0].textContent,'');
+  const labels=nodes(scene,'fd-airspace-label').map(n=>n.textContent);
+  assert.ok(labels.includes('航前')&&labels.includes('回看'));
+});
+
+test('ordinary mixed scene remains compact and focused navigation is visibly distinct',()=>{
+  const scene=setup({...base(),focus:'a',timed:[{row:row('timed'),percent:70.8,time:'17:30'}],history:[{row:row('done-a'),percent:0,time:'08:10'},{row:row('done-b'),percent:0,time:'08:45'}]});
+  assert.ok(scene.dimensions.height<=260);
+  assert.equal(nodes(scene,'fd-focus-ring').length,1);
+  assert.equal(nodes(scene,'fd-nav-core').length,4);
+  assert.ok(nodes(scene,'fd-pending-beacon').every(n=>n.querySelectorAll('.fd-beacon-time').length===0));
+});
+
+
+test('ordinary evening mix stays compact when the plane occupies the timed caption side',()=>{
+  const scene=setup({...base(),nowPercent:87.8,time:'19:32',focus:'a',timed:[{row:row('timed'),percent:70.83,time:'17:30'}],history:[{row:row('done-a'),percent:86,time:'19:20'},{row:row('done-b'),percent:86.2,time:'19:21'}]});
+  assert.equal(scene.dimensions.axis,158);
+  assert.ok(scene.dimensions.height<=260);
+});
+
+
+test('timed demonstration name is complete with a compact ten-pixel adjacent clock gap',()=>{
+  const name='下午沟通确认（演示）';
+  const timed={row:{path:'timed-title',name,fm:{next_action:name}},percent:70.83,time:'17:30'};
+  const scene=setup({...base(),nowPercent:87.8,time:'19:32',timed:[timed],history:[{row:row('h-a'),percent:85,time:'19:20'},{row:row('h-b'),percent:86,time:'19:21'}]});
+  const beacon=nodes(scene,'fd-timed-beacon')[0],label=beacon.querySelectorAll('.fd-beacon-title')[0],time=beacon.querySelectorAll('.fd-beacon-time')[0];
+  const nameNode=label.children.find(n=>n.tagName==='text');
+  assert.equal(nameNode.textContent,name);
+  assert.equal(label.children.find(n=>n.tagName==='title').textContent,name);
+  const labelX=Number(/translate\(([-\d.]+)/.exec(label.getAttribute('transform'))[1]),timeX=Number(time.getAttribute('x'));
+  const width=[...name].reduce((sum,c)=>sum+(/[^\x00-\xff]/.test(c)?14:14*.52),0);
+  assert.equal(Math.abs(timeX-labelX)-width,10,'Clock is ten logical pixels from the title, not a fixed far-away column');
+  assert.equal(scene.dimensions.axis,158);assert.ok(scene.dimensions.height<=260);
+});
+
+test('long timed titles use measured ellipsis and retain their complete hover and preview name',async()=>{
+  const name='需要核对的非常长的沟通材料以及后续安排'.repeat(5),calls=[];
+  const timed={row:{path:'long-title',name,fm:{next_action:name}},percent:70.83,time:'17:30'};
+  const scene=setup({...base(),nowPercent:87.8,timed:[timed]},{preview:r=>calls.push(r.fm.next_action)});
+  const beacon=nodes(scene,'fd-timed-beacon')[0],label=beacon.querySelectorAll('.fd-beacon-title')[0];
+  assert.match(label.children.find(n=>n.tagName==='text').textContent,/…$/);
+  assert.equal(label.children.find(n=>n.tagName==='title').textContent,name);
+  assert.ok(label.getAttribute('aria-label').includes(name));
+  press(label);await settle();assert.deepEqual(calls,[name]);
+  assert.equal(scene.dimensions.axis,158);assert.ok(scene.dimensions.height<=260);
+});
+
+
+test('moving plane causes only timed caption relayout without replacing scene nodes or changing its height',()=>{
+  const name='下午沟通确认（演示）';
+  const timed={row:{path:'timed-moving',name,fm:{next_action:name}},percent:70.83,time:'17:30'};
+  const history=[{row:row('h'),percent:0,time:null}];
+  const scene=setup({...base(),nowPercent:0,time:'08:30',timed:[timed],history});
+  const plane=nodes(scene,'fd-now')[0],pending=nodes(scene,'fd-pending-beacon')[0],entry=nodes(scene,'fd-history-node')[0],caption=nodes(scene,'fd-history-caption')[0],beacon=nodes(scene,'fd-timed-beacon')[0],label=beacon.querySelectorAll('.fd-beacon-title')[0],before=label.getAttribute('transform'),viewBox=scene.svg.getAttribute('viewBox'),axis=scene.dimensions.axis;
+  scene.updateNow(84,'19:04',history);
+  assert.equal(nodes(scene,'fd-now')[0],plane);assert.equal(nodes(scene,'fd-pending-beacon')[0],pending);assert.equal(nodes(scene,'fd-history-node')[0],entry);assert.equal(nodes(scene,'fd-history-caption')[0],caption);assert.equal(nodes(scene,'fd-timed-beacon')[0],beacon);
+  assert.notEqual(label.getAttribute('transform'),before);
+  assert.equal(scene.dimensions.axis,axis);assert.equal(scene.svg.getAttribute('viewBox'),viewBox);
+  const box=captionBox(beacon),x=96+84/100*(1148-96),planeBox={x:x-95,y:axis-58,right:x+40,bottom:axis+7};
+  assert.ok(!(box.x<planeBox.right&&box.right>planeBox.x&&box.y<planeBox.bottom&&box.bottom>planeBox.y),'Updated caption no longer intersects the moving aircraft');
+  assert.equal(label.children.find(n=>n.tagName==='text').textContent,name);
 });
