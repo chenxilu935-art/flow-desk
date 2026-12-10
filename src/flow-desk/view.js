@@ -286,6 +286,7 @@ function installFlowDesk(plugin) {
       await MarkdownRenderer.render(this.app,text.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/,''),body,row.path,this.previewComponent);
     }
   }
+  plugin.flowDeskDetail={preview:FlowDeskView.prototype.preview,closePreview:FlowDeskView.prototype.closePreview,openRecord:FlowDeskView.prototype.openRecord};
   plugin.registerView(TYPE,leaf=>new FlowDeskView(leaf));
   plugin.addCommand({id:'open-flow-desk',name:'打开 Flow Desk 驾驶舱',callback:async()=>{
     let leaf=plugin.app.workspace.getLeavesOfType(TYPE)[0];
